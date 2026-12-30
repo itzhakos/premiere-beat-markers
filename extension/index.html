@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Beat Markers</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <h1>Beat Markers <span class="ver">v1.1</span></h1>
+
+  <section id="clipSection">
+    <h2>Selected clip</h2>
+    <div class="clip none" id="clipCard">
+      <div class="name" id="clipName">Select an audio clip in the timeline</div>
+      <div class="meta" id="clipMeta">&nbsp;</div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary grow" id="analyzeBtn" disabled>Analyze</button>
+      <button id="refreshBtn" title="Re-read the timeline selection">Refresh</button>
+    </div>
+    <div class="progress" id="progress"><div id="progressBar"></div></div>
+    <div class="status" id="status">Waiting for a selection...</div>
+  </section>
+
+  <section id="resultSection" class="hidden">
+    <h2>Tempo</h2>
+    <div class="bpm-row">
+      <div class="bpm-big"><input type="number" id="bpmInput" step="0.01" min="20" max="400"></div>
+      <span class="hint">BPM</span>
+      <button class="small" id="halfBtn" title="Halve the tempo">&divide;2</button>
+      <button class="small" id="doubleBtn" title="Double the tempo">&times;2</button>
+      <button class="small" id="shiftBtn" title="Move all beats by half a beat. Use it when the markers fall exactly between the beats. Click again to undo.">&frac12; beat</button>
+      <span class="hint" id="confidence"></span>
+    </div>
+    <div class="row">
+      <span class="hint">Other candidates:</span>
+      <div class="chips" id="candidates"></div>
+    </div>
+    <canvas id="viz" width="700" height="112"></canvas>
+    <div class="hint" id="beatInfo"></div>
+  </section>
+
+  <section id="optionsSection">
+    <h2>Markers</h2>
+    <div class="row">
+      <label>Mode</label>
+      <div class="seg" id="modeSeg">
+        <button data-v="beats" class="active" title="Beats found by the tracker (follows small tempo drifts)">Beats</button>
+        <button data-v="grid" title="Perfectly even grid from the BPM and first beat">BPM grid</button>
+        <button data-v="onsets" title="Every transient / hit, regardless of tempo">Transients</button>
+      </div>
+    </div>
+    <div class="row" id="everyRow">
+      <label>Every</label>
+      <select id="everySel">
+        <option value="1">1 beat (every beat)</option>
+        <option value="2">2 beats</option>
+        <option value="4">4 beats (every bar)</option>
+        <option value="8">8 beats (2 bars)</option>
+        <option value="16">16 beats (4 bars)</option>
+        <option value="32">32 beats (8 bars)</option>
+      </select>
+    </div>
+    <div class="row" id="downbeatRow">
+      <label>Start on beat</label>
+      <select id="downbeatSel"><option value="auto">Auto</option></select>
+    </div>
+    <div class="row hidden" id="gridRow">
+      <label>First beat at</label>
+      <input type="number" id="phaseInput" step="0.001" min="0"> <span class="hint">sec (media time)</span>
+    </div>
+    <div class="row hidden" id="sensRow">
+      <label>Sensitivity</label>
+      <input type="range" id="sensInput" min="0" max="100" value="50">
+      <span class="hint" id="sensVal">50</span>
+    </div>
+    <div class="row">
+      <label>Offset</label>
+      <input type="number" id="offsetInput" step="1" value="0"> <span class="hint">ms (negative = earlier)</span>
+    </div>
+    <div class="row">
+      <label>Put markers on</label>
+      <div class="seg" id="targetSeg">
+        <button data-v="clip" class="active" title="Clip markers: stored on the media, visible on every copy of the clip">Clip</button>
+        <button data-v="sequence" title="Sequence markers on the timeline ruler">Sequence</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Color</label>
+      <select id="colorSel">
+        <option value="0">Green</option>
+        <option value="1">Red</option>
+        <option value="2">Purple</option>
+        <option value="3">Orange</option>
+        <option value="4">Yellow</option>
+        <option value="5">White</option>
+        <option value="6">Blue</option>
+        <option value="7">Cyan</option>
+        <option value="-1">Default</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Name</label>
+      <input type="text" id="nameInput" value="Beat" placeholder="Marker name prefix">
+      <label class="check" style="min-width:0"><input type="checkbox" id="numberChk" checked> number</label>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="clearChk" checked> Replace markers made by this panel</label>
+    </div>
+    <div class="row" id="onlyUsedRow">
+      <label class="check"><input type="checkbox" id="onlyUsedChk" checked> Only the part used in the sequence (in/out)</label>
+    </div>
+    <div class="row hidden" id="snapRow">
+      <label class="check"><input type="checkbox" id="snapChk" checked> Snap to sequence frames</label>
+    </div>
+    <details>
+      <summary>Advanced</summary>
+      <div class="row">
+        <label>BPM range</label>
+        <input type="number" id="minBpmInput" value="70" min="30" max="300" step="1"> &ndash;
+        <input type="number" id="maxBpmInput" value="150" min="40" max="400" step="1">
+        <span class="hint">fold tempo into this range</span>
+      </div>
+      <div class="row">
+        <label>Tightness</label>
+        <input type="number" id="tightInput" value="100" min="10" max="1000" step="10">
+        <span class="hint">higher = stricter even tempo</span>
+      </div>
+      <div class="row">
+        <button class="small danger" id="clearBtn">Remove this panel's markers from the target</button>
+      </div>
+    </details>
+  </section>
+
+  <div class="footer">
+    <span class="count" id="count"></span>
+    <button class="primary" id="addBtn" disabled>Add markers</button>
+  </div>
+  <div class="status" id="status2"></div>
+
+  <script src="js/cep.js"></script>
+  <script src="js/beat-engine.js"></script>
+  <script src="js/decode.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
